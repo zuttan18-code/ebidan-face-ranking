@@ -1,72 +1,144 @@
-
 const STORAGE_KEY = "myFavoriteFace9";
 
 let members = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 let currentPair = [];
+let matchCount = 0;
+let matchLimit = 100;
+let selectedPhoto = null;
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
+// メンバー保存
 function saveMembers() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-    updateCount();
-    return true;
-  } catch (error) {
-    alert("保存容量が足りないみたい。写真を小さくしてみてね！");
-    return false;
-  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+  updateCount();
 }
 
 function updateCount() {
   $("member-count").textContent = `登録メンバー：${members.length}人`;
 }
 
-function showPage(id) {
-  document.querySelectorAll(".page").forEach(p => {
-    p.classList.remove("active");
+// HTMLエスケープ
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+// 画面切り替え
+function showPage(pageId) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.remove("active");
   });
-  $(id).classList.add("active");
+
+  $(pageId).classList.add("active");
 
   document.querySelectorAll(".nav-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.page === id);
+    btn.classList.toggle("active", btn.dataset.page === pageId);
   });
 
-  if (id === "register") renderMembers();
-  if (id === "ranking") renderRanking();
+  if (pageId === "register") renderMembers();
+  if (pageId === "ranking") renderRanking();
 }
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
   btn.addEventListener("click", () => showPage(btn.dataset.page));
 });
 
-// 写真を縮小
-function resizePhoto(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+// 写真の位置・拡大率をプレビュー
+function updatePhotoPreview() {
+  const zoom = Number($("photo-zoom").value);
+  const x = Number($("photo-x").value);
+  const y = Number($("photo-y").value);
 
-    reader.onload = () => {
-      const img = new Image();
+  const preview = $("photo-preview");
 
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 600 / Math.max(img.width, img.height));
+  preview.style.objectPosition = `${x}% ${y}%`;
+  preview.style.transform = `scale(${zoom})`;
+}
 
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
+["photo-zoom", "photo-x", "photo-y"].forEach(id => {
+  $(id).addEventListener("input", updatePhotoPreview);
+});
 
-        canvas.getContext("2d").drawImage(
-          img, 0, 0, canvas.width, canvas.height
-        );
+// 写真を選んだとき
+$("member-photo").addEventListener("change", event => {
+  const file = event.target.files[0];
 
-        resolve(canvas.toDataURL("image/jpeg", 0.7));
-      };
+  if (!file) return;
 
-      img.onerror = reject;
-      img.src = reader.result;
+  if (!file.type.startsWith("image/")) {
+    alert("画像ファイルを選んでね！");
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    alert("10MB以下の写真を選んでね！");
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    selectedPhoto = new Image();
+
+    selectedPhoto.onload = () => {
+      $("photo-preview").src = reader.result;
+      $("crop-area").hidden = false;
+
+      $("photo-zoom").value = 1;
+      $("photo-x").value = 50;
+      $("photo-y").value = 50;
+
+      updatePhotoPreview();
     };
 
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+    selectedPhoto.src = reader.result;
+  };
+
+  reader.readAsDataURL(file);
+});
+
+// 正方形に切り取って写真を保存
+function resizePhoto() {
+  return new Promise((resolve, reject) => {
+    if (!selectedPhoto) {
+      reject(new Error("写真がありません"));
+      return;
+    }
+
+    const size = 600;
+    const canvas = document.createElement("canvas");
+
+    canvas.width = size;
+    canvas.height = size;
+
+    const ctx = canvas.getContext("2d");
+
+    const zoom = Number($("photo-zoom").value);
+    const x = Number($("photo-x").value) / 100;
+    const y = Number($("photo-y").value) / 100;
+
+    const scale = Math.max(
+      size / selectedPhoto.width,
+      size / selectedPhoto.height
+    ) * zoom;
+
+    const width = selectedPhoto.width * scale;
+    const height = selectedPhoto.height * scale;
+
+    const offsetX = -(width - size) * x;
+    const offsetY = -(height - size) * y;
+
+    ctx.drawImage(selectedPhoto, offsetX, offsetY, width, height);
+
+    resolve(canvas.toDataURL("image/jpeg", 0.8));
   });
 }
 
@@ -76,42 +148,38 @@ $("member-form").addEventListener("submit", async event => {
 
   const name = $("member-name").value.trim();
   const group = $("member-group").value.trim();
-  const file = $("member-photo").files[0];
 
-  if (!name || !group || !file) return;
-
-  if (!file.type.startsWith("image/")) {
-    alert("画像を選んでね！");
+  if (!selectedPhoto) {
+    alert("写真を選んでね！");
     return;
   }
 
   try {
-    const photo = await resizePhoto(file);
+    const photo = await resizePhoto();
 
-    const member = {
-      id: Date.now().toString() + Math.random(),
+    members.push({
+      id: crypto.randomUUID(),
       name,
       group,
       photo,
       rating: 1000
-    };
+    });
 
-    members.push(member);
-
-    if (!saveMembers()) {
-      members.pop();
-      return;
-    }
+    saveMembers();
 
     $("member-form").reset();
+    $("crop-area").hidden = true;
+    $("photo-preview").src = "";
+    selectedPhoto = null;
+
     renderMembers();
     alert("メンバーを登録したよ！");
-  } catch {
-    alert("写真を読み込めなかったよ！");
+  } catch (error) {
+    alert("写真を読み込めなかったよ。別の写真を試してね。");
   }
 });
 
-// メンバー一覧
+// 登録メンバー一覧
 function renderMembers() {
   const list = $("member-list");
   list.innerHTML = "";
@@ -135,7 +203,7 @@ function renderMembers() {
     del.textContent = "削除";
 
     del.addEventListener("click", () => {
-      if (!confirm(member.name + "を削除する？")) return;
+      if (!confirm(`${member.name}を削除する？`)) return;
 
       members = members.filter(m => m.id !== member.id);
       saveMembers();
@@ -148,36 +216,54 @@ function renderMembers() {
 }
 
 // Elo計算
-function expectedScore(a, b) {
-  return 1 / (1 + Math.pow(10, (b - a) / 400));
+function expectedScore(ratingA, ratingB) {
+  return 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
 }
 
 function updateElo(winner, loser) {
-  const a = expectedScore(winner.rating, loser.rating);
-  const b = expectedScore(loser.rating, winner.rating);
+  const scoreA = expectedScore(winner.rating, loser.rating);
+  const scoreB = expectedScore(loser.rating, winner.rating);
 
   const K = 32;
 
-  const newWinner = Math.round(winner.rating + K * (1 - a));
-  const newLoser = Math.round(loser.rating - K * b);
+  winner.rating = Math.round(
+    winner.rating + K * (1 - scoreA)
+  );
 
-  const oldWinner = winner.rating;
-  const oldLoser = loser.rating;
+  loser.rating = Math.round(
+    loser.rating - K * scoreB
+  );
 
-  winner.rating = newWinner;
-  loser.rating = newLoser;
-
-  if (!saveMembers()) {
-    winner.rating = oldWinner;
-    loser.rating = oldLoser;
-  }
+  saveMembers();
 }
 
-// 対決開始
-function startMatch() {
+// 2人とも好き
+function updateBothElo() {
+  currentPair.forEach(member => {
+    member.rating += 8;
+  });
+
+  saveMembers();
+}
+
+// コース開始
+function startCourse(limit) {
   if (members.length < 2) {
-    alert("まず2人以上登録してね！");
+    alert("まずは2人以上メンバーを登録してね！");
     showPage("register");
+    return;
+  }
+
+  matchLimit = limit;
+  matchCount = 0;
+
+  startMatch();
+}
+
+// 次の対決
+function startMatch() {
+  if (matchCount >= matchLimit) {
+    finishCourse();
     return;
   }
 
@@ -186,6 +272,13 @@ function startMatch() {
 
   renderMatch();
   showPage("match");
+  updateProgress();
+}
+
+// 回数表示
+function updateProgress() {
+  $("match-progress").textContent =
+    `${matchCount} / ${matchLimit} 回`;
 }
 
 // 対決画面
@@ -194,8 +287,8 @@ function renderMatch() {
   area.innerHTML = "";
 
   currentPair.forEach((member, index) => {
-    const button = document.createElement("button");
-    button.className = "match-card";
+    const card = document.createElement("div");
+    card.className = "match-card";
 
     const img = document.createElement("img");
     img.src = member.photo;
@@ -207,21 +300,55 @@ function renderMatch() {
     const group = document.createElement("p");
     group.textContent = member.group;
 
-    button.append(img, name, group);
+    const loveButton = document.createElement("button");
+    loveButton.className = "love-btn";
+    loveButton.textContent = "めっちゃ好き💗";
 
-    button.addEventListener("click", () => {
-      updateElo(currentPair[index], currentPair[1 - index]);
-      startMatch();
+    loveButton.addEventListener("click", () => {
+      const winner = currentPair[index];
+      const loser = currentPair[1 - index];
+
+      updateElo(winner, loser);
+      nextRound();
     });
 
-    area.appendChild(button);
+    card.append(img, name, group, loveButton);
+    area.appendChild(card);
   });
 }
 
-$("skip-btn").addEventListener("click", startMatch);
-$("start-btn").addEventListener("click", startMatch);
+// どっちも好き
+$("both-btn").addEventListener("click", () => {
+  updateBothElo();
+  nextRound();
+});
 
-// ランキング
+// スキップ
+$("skip-btn").addEventListener("click", () => {
+  nextRound();
+});
+
+// 1回分終了
+function nextRound() {
+  matchCount++;
+  updateProgress();
+
+  if (matchCount >= matchLimit) {
+    finishCourse();
+  } else {
+    startMatch();
+  }
+}
+
+// コース終了
+function finishCourse() {
+  alert(`${matchLimit}回の対決が終了したよ！お疲れさま！`);
+
+  renderRanking();
+  showPage("ranking");
+}
+
+// ランキング表示
 function renderRanking() {
   const list = $("ranking-list");
   list.innerHTML = "";
@@ -253,9 +380,19 @@ function renderRanking() {
   });
 
   if (members.length === 0) {
-    list.textContent = "まだメンバーがいないよ！";
+    list.textContent = "まだメンバーが登録されていないよ！";
   }
 }
 
+// コース選択ボタン
+$("start-100").addEventListener("click", () => {
+  startCourse(100);
+});
+
+$("start-150").addEventListener("click", () => {
+  startCourse(150);
+});
+
+// 初期表示
 updateCount();
 renderMembers();
