@@ -5,6 +5,7 @@ let currentPair = [];
 let matchCount = 0;
 let matchLimit = 100;
 let selectedPhoto = null;
+let showAllRanking = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -344,20 +345,49 @@ function nextRound() {
 function finishCourse() {
   alert(`${matchLimit}回の対決が終了したよ！お疲れさま！`);
 
+  showAllRanking = false;
   renderRanking();
   showPage("ranking");
 }
+
+// ランキング表示
 
 // ランキング表示
 function renderRanking() {
   const list = $("ranking-list");
   list.innerHTML = "";
 
-  const sorted = [...members]
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 9);
+  // 切り替えボタンを作成
+  let toggleButton = $("ranking-toggle");
 
-  sorted.forEach((member, index) => {
+  if (!toggleButton) {
+    toggleButton = document.createElement("button");
+    toggleButton.id = "ranking-toggle";
+    toggleButton.className = "love-btn";
+
+    list.parentElement.insertBefore(toggleButton, list);
+
+    toggleButton.addEventListener("click", () => {
+      showAllRanking = !showAllRanking;
+      renderRanking();
+    });
+  }
+
+  // 9人を超える場合だけボタンを表示
+  toggleButton.hidden = members.length <= 9;
+
+  toggleButton.textContent = showAllRanking
+    ? "TOP9に戻る"
+    : "全員のランキングを見る";
+
+  const sorted = [...members]
+    .sort((a, b) => b.rating - a.rating);
+
+  const displayedMembers = showAllRanking
+    ? sorted
+    : sorted.slice(0, 9);
+
+  displayedMembers.forEach((member, index) => {
     const card = document.createElement("div");
     card.className = "rank-card";
 
@@ -383,6 +413,7 @@ function renderRanking() {
     list.textContent = "まだメンバーが登録されていないよ！";
   }
 }
+
 
 // コース選択ボタン
 $("start-100").addEventListener("click", () => {
