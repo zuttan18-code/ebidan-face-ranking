@@ -1,268 +1,107 @@
-const STORAGE_KEY = "myFavoriteFace9";
-
-let members = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-let currentPair = [];
-
-const $ = (id) => document.getElementById(id);
-
-function saveMembers() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-  updateCount();
-}
-
-function updateCount() {
-  $("member-count").textContent = `登録メンバー：${members.length}人`;
-}
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
-
-// 画面切り替え
-function showPage(pageId) {
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.remove("active");
-  });
-
-  $(pageId).classList.add("active");
-
-  document.querySelectorAll(".nav-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.page === pageId);
-  });
-
-  if (pageId === "register") renderMembers();
-  if (pageId === "ranking") renderRanking();
-}
-
-document.querySelectorAll(".nav-btn").forEach(btn => {
-  btn.addEventListener("click", () => showPage(btn.dataset.page));
-});
-
-// 写真を小さくして保存容量を節約
-function resizePhoto(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const img = new Image();
-
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const max = 600;
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-        resolve(canvas.toDataURL("image/jpeg", 0.75));
-      };
-
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// メンバー登録
-$("member-form").addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const name = $("member-name").value.trim();
-  const group = $("member-group").value.trim();
-  const file = $("member-photo").files[0];
-
-  if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    alert("画像ファイルを選んでね！");
-    return;
-  }
-
-  if (file.size > 10 * 1024 * 1024) {
-    alert("10MB以下の写真を選んでね！");
-    return;
-  }
-
-  try {
-    const photo = await resizePhoto(file);
-
-    members.push({
-      id: crypto.randomUUID(),
-      name,
-      group,
-      photo,
-      rating: 1000
-    });
-
-    saveMembers();
-    $("member-form").reset();
-    renderMembers();
-    alert("メンバーを登録したよ！");
-  } catch (error) {
-    alert("写真を読み込めなかったよ。別の写真を試してね。");
-  }
-});
-
-// 登録メンバー一覧
-function renderMembers() {
-  const list = $("member-list");
-  list.innerHTML = "";
-
-  members.forEach(member => {
-    const card = document.createElement("div");
-    card.className = "member-card";
-
-    const img = document.createElement("img");
-    img.src = member.photo;
-    img.alt = member.name;
-
-    const name = document.createElement("p");
-    name.textContent = member.name;
-
-    const group = document.createElement("p");
-    group.textContent = member.group;
-
-    const del = document.createElement("button");
-    del.className = "delete-btn";
-    del.textContent = "削除";
-
-    del.addEventListener("click", () => {
-      if (!confirm(`${member.name}を削除する？`)) return;
-
-      members = members.filter(m => m.id !== member.id);
-      saveMembers();
-      renderMembers();
-    });
-
-    card.append(img, name, group, del);
-    list.appendChild(card);
-  });
-}
-
-// Eloレーティング計算
-function expectedScore(ratingA, ratingB) {
-  return 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
-}
-
-function updateElo(winner, loser) {
-  const scoreA = expectedScore(winner.rating, loser.rating);
-  const scoreB = expectedScore(loser.rating, winner.rating);
-
-  const K = 32;
-
-  winner.rating = Math.round(
-    winner.rating + K * (1 - scoreA)
-  );
-
-  loser.rating = Math.round(
-    loser.rating + K * (0 - scoreB)
-  );
-
-  saveMembers();
-}
-
-// 対決する2人を選ぶ
-function startMatch() {
-  if (members.length < 2) {
-    alert("まずは2人以上メンバーを登録してね！");
-    showPage("register");
-    return;
-  }
-
-  const shuffled = [...members].sort(() => Math.random() - 0.5);
-  currentPair = shuffled.slice(0, 2);
-
-  renderMatch();
-  showPage("match");
-}
-
-// 対決画面
-function renderMatch() {
-  const area = $("match-area");
-  area.innerHTML = "";
-
-  currentPair.forEach((member, index) => {
-    const button = document.createElement("button");
-    button.className = "match-card";
-
-    const img = document.createElement("img");
-    img.src = member.photo;
-    img.alt = member.name;
-
-    const name = document.createElement("h3");
-    name.textContent = member.name;
-
-    const group = document.createElement("p");
-    group.textContent = member.group;
-
-    button.append(img, name, group);
-
-    button.addEventListener("click", () => {
-      const winner = currentPair[index];
-      const loser = currentPair[1 - index];
-
-      updateElo(winner, loser);
-      startMatch();
-    });
-
-    area.appendChild(button);
-  });
-}
-
-// スキップ
-$("skip-btn").addEventListener("click", startMatch);
-
-// ランキング表示
-function renderRanking() {
-  const list = $("ranking-list");
-  list.innerHTML = "";
-
-  const sorted = [...members]
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 9);
-
-  sorted.forEach((member, index) => {
-    const card = document.createElement("div");
-    card.className = "rank-card";
-
-    const number = document.createElement("div");
-    number.className = "rank-number";
-    number.textContent = `NO.${index + 1}`;
-
-    const img = document.createElement("img");
-    img.src = member.photo;
-    img.alt = member.name;
-
-    const name = document.createElement("p");
-    name.textContent = member.name;
-
-    const group = document.createElement("p");
-    group.textContent = member.group;
-
-    card.append(number, img, name, group);
-    list.appendChild(card);
-  });
-
-  if (members.length === 0) {
-    list.textContent = "まだメンバーが登録されていないよ！";
-  }
-}
-
-// スタートボタン
-$("start-btn").addEventListener("click", startMatch);
-
-// 初期表示
-updateCount();
-renderMembers();
+
+
+<!DOCTYPE html>
+
+<html lang="ja">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>EBiDAN 好き顔ランキング</title>
+
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+  <header>
+
+    <h1>MY FAVORITE FACE 9</h1>
+
+    <p>EBiDAN 好き顔ランキング</p>
+
+    <p id="member-count">登録メンバー：0人</p>
+
+  </header>
+
+  <nav>
+
+    <button class="nav-btn active" data-page="home">HOME</button>
+
+    <button class="nav-btn" data-page="register">MEMBERS</button>
+
+    <button class="nav-btn" data-page="ranking">RANKING</button>
+
+  </nav>
+
+  <main>
+
+    <section id="home" class="page active">
+
+      <h2>WHO IS YOUR FAVORITE?</h2>
+
+      <p>2人の写真を見比べて、好きな方を選んでね。</p>
+
+      <button id="start-btn" class="main-btn">対決スタート</button>
+
+    </section>
+
+    <section id="register" class="page">
+
+      <h2>MEMBER REGISTER</h2>
+
+      <form id="member-form">
+
+        <label for="member-name">名前</label>
+
+        <input id="member-name" type="text" placeholder="メンバーの名前" required>
+
+        <label for="member-group">グループ</label>
+
+        <input id="member-group" type="text" placeholder="グループ名" required>
+
+        <label for="member-photo">写真</label>
+
+        <input id="member-photo" type="file" accept="image/*" required>
+
+        <button type="submit" class="main-btn">メンバー登録</button>
+
+      </form>
+
+      <h2>REGISTERED MEMBERS</h2>
+
+      <div id="member-list"></div>
+
+    </section>
+
+    <section id="match" class="page">
+
+      <h2>WHICH FACE DO YOU LIKE?</h2>
+
+      <div id="match-area"></div>
+
+      <button id="skip-btn" class="sub-btn">スキップ</button>
+
+    </section>
+
+    <section id="ranking" class="page">
+
+      <h2>TOP 9 RANKING</h2>
+
+      <p>あなたが選んだ好き顔ランキング</p>
+
+      <div id="ranking-list"></div>
+
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+
+</body>
+
+</html>
