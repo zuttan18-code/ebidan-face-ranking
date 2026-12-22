@@ -6,77 +6,65 @@
   <title>MY FAVORITE FACE 9</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
 
-  <header>
+<body>
+  <header class="site-header">
     <h1>MY FAVORITE FACE 9</h1>
     <p>EBiDAN 好き顔ランキング</p>
-    <p id="member-count">登録メンバー：0人</p>
+    <p id="member-count">登録メンバー：67人</p>
+
+    <nav>
+      <button class="nav-btn" data-page="home">HOME</button>
+      <button class="nav-btn" data-page="members">MEMBERS</button>
+      <button class="nav-btn" data-page="ranking">RANKING</button>
+    </nav>
   </header>
 
-  <nav>
-    <button class="nav-btn active" data-page="home">HOME</button>
-    <button class="nav-btn" data-page="register">MEMBERS</button>
-    <button class="nav-btn" data-page="ranking">RANKING</button>
-  </nav>
-
   <main>
-    <section id="home" class="page active">
+    <!-- HOME -->
+    <section id="home-page" class="page active">
       <h2>WHO IS YOUR FAVORITE?</h2>
-      <p>好きな顔を選んで、あなただけのTOP9を作ろう。</p>
-      <div class="course-area">
-        <button id="start-100" class="main-btn">100回コース</button>
-        <button id="start-150" class="main-btn">150回コース</button>
+      <p>67人の中から好きな顔を選んで、あなただけのTOP9を作ろう。</p>
+
+      <div class="course-buttons">
+        <button id="course-100">100回コース</button>
+        <button id="course-150">150回コース</button>
       </div>
     </section>
 
-    <section id="register" class="page">
-      <h2>MEMBER REGISTER</h2>
-      <form id="member-form">
-        <label for="member-name">名前</label>
-        <input id="member-name" type="text" placeholder="メンバーの名前" required>
-
-        <label for="member-group">グループ</label>
-        <input id="member-group" type="text" placeholder="グループ名" required>
-
-        <label for="member-photo">写真</label>
-        <input id="member-photo" type="file" accept="image/*" required>
-
-        <div id="crop-area" hidden>
-          <p>写真の位置と大きさを調整してね！</p>
-          <div class="crop-preview">
-            <img id="photo-preview" alt="写真プレビュー">
-          </div>
-
-          <label for="photo-zoom">拡大・縮小</label>
-          <input id="photo-zoom" type="range" min="1" max="2" step="0.05" value="1">
-
-          <label for="photo-x">左右の位置</label>
-          <input id="photo-x" type="range" min="0" max="100" value="50">
-
-          <label for="photo-y">上下の位置</label>
-          <input id="photo-y" type="range" min="0" max="100" value="50">
-        </div>
-
-        <button type="submit" class="main-btn">メンバー登録</button>
-      </form>
-
-      <h2>REGISTERED MEMBERS</h2>
+    <!-- MEMBERS -->
+    <section id="members-page" class="page">
+      <h2>ALL MEMBERS</h2>
+      <p>10グループ・全67人</p>
       <div id="member-list"></div>
     </section>
 
-    <section id="match" class="page">
+    <!-- MATCH -->
+    <section id="match-page" class="page">
       <h2>WHICH FACE DO YOU LIKE?</h2>
-      <p id="match-progress">0 / 100</p>
-      <div id="match-area"></div>
-      <button id="both-btn" class="both-btn">どっちも好き💓</button>
-      <button id="skip-btn" class="skip-btn">スキップ</button>
+      <p id="match-count">0 / 100 回</p>
+
+      <div id="match-area">
+        <div id="member-left" class="match-member"></div>
+        <div id="member-right" class="match-member"></div>
+      </div>
+
+      <div class="match-buttons">
+        <button id="both-button">どっちも好き💓</button>
+        <button id="skip-button">スキップ</button>
+      </div>
     </section>
 
-    <section id="ranking" class="page">
+    <!-- RANKING -->
+    <section id="ranking-page" class="page">
       <h2>TOP 9 RANKING</h2>
       <p>あなたが選んだ好き顔ランキング</p>
+
       <div id="ranking-list"></div>
+
+      <button id="ranking-toggle" hidden>
+        全員のランキングを見る
+      </button>
     </section>
   </main>
 
