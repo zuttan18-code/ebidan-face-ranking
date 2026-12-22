@@ -143,8 +143,6 @@ function resizePhoto() {
   });
 }
 
-// メンバー登録
-
  // メンバー登録
 $("member-form").addEventListener("submit", async event => {
   event.preventDefault();
