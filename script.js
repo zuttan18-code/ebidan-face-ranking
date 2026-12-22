@@ -114,7 +114,7 @@ function resizePhoto() {
       return;
     }
 
-    const size = 600;
+    const size = 400;
     const canvas = document.createElement("canvas");
 
     canvas.width = size;
@@ -139,8 +139,56 @@ function resizePhoto() {
 
     ctx.drawImage(selectedPhoto, offsetX, offsetY, width, height);
 
-    resolve(canvas.toDataURL("image/jpeg", 0.8));
-  });
+    resolve(canvas.toDataURL("image/jpeg", 0.65));
+}
+
+ // 保存済み写真を圧縮
+async function compressSavedPhotos() {
+  try {
+    const compressedMembers = await Promise.all(
+      members.map(member => {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = 400;
+            canvas.height = 400;
+
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, 400, 400);
+
+            const compressed = canvas.toDataURL("image/jpeg", 0.65);
+
+            resolve({
+              ...member,
+              photo: compressed.length < member.photo.length
+                ? compressed
+                : member.photo
+            });
+          };
+
+          img.onerror = reject;
+          img.src = member.photo;
+        });
+      })
+    );
+
+    const oldMembers = members;
+    members = compressedMembers;
+
+    try {
+      saveMembers();
+    } catch (error) {
+      members = oldMembers;
+      throw error;
+    }
+
+    console.log("保存済み写真の圧縮が完了したよ！");
+  } catch (error) {
+    console.error("写真圧縮エラー:", error);
+    alert("写真の圧縮がうまくいかなかったよ。今までのデータはそのままだよ！");
+  }
 }
 
  // メンバー登録
@@ -443,3 +491,4 @@ $("start-150").addEventListener("click", () => {
 // 初期表示
 updateCount();
 renderMembers();
+compressSavedPhotos();
