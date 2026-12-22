@@ -140,6 +140,7 @@ function resizePhoto() {
     ctx.drawImage(selectedPhoto, offsetX, offsetY, width, height);
 
     resolve(canvas.toDataURL("image/jpeg", 0.65));
+    });
 }
 
  // 保存済み写真を圧縮
