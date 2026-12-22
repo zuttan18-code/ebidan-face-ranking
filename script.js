@@ -492,4 +492,4 @@ $("start-150").addEventListener("click", () => {
 // 初期表示
 updateCount();
 renderMembers();
-compressSavedPhotos();
+// compressSavedPhotos();
