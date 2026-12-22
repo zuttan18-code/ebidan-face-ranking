@@ -144,6 +144,8 @@ function resizePhoto() {
 }
 
 // メンバー登録
+
+ // メンバー登録
 $("member-form").addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -155,29 +157,45 @@ $("member-form").addEventListener("submit", async event => {
     return;
   }
 
+  let photo;
+
+  // 写真の加工
   try {
-    const photo = await resizePhoto();
-
-    members.push({
-      id: crypto.randomUUID(),
-      name,
-      group,
-      photo,
-      rating: 1000
-    });
-
-    saveMembers();
-
-    $("member-form").reset();
-    $("crop-area").hidden = true;
-    $("photo-preview").src = "";
-    selectedPhoto = null;
-
-    renderMembers();
-    alert("メンバーを登録したよ！");
+    photo = await resizePhoto();
   } catch (error) {
-    alert("写真を読み込めなかったよ。別の写真を試してね。");
+    console.error("写真加工エラー:", error);
+    alert("写真の加工に失敗したよ。別の写真形式も試してみてね！");
+    return;
   }
+
+  // メンバーの保存
+  const newMember = {
+    id: crypto.randomUUID(),
+    name,
+    group,
+    photo,
+    rating: 1000
+  };
+
+  members.push(newMember);
+
+  try {
+    saveMembers();
+  } catch (error) {
+    members.pop();
+    console.error("保存エラー:", error);
+
+    alert("保存できなかったよ。Safariの保存容量がいっぱいの可能性があるよ！");
+    return;
+  }
+
+  $("member-form").reset();
+  $("crop-area").hidden = true;
+  $("photo-preview").src = "";
+  selectedPhoto = null;
+
+  renderMembers();
+  alert("メンバーを登録したよ！");
 });
 
 // 登録メンバー一覧
